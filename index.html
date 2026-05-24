@@ -1,0 +1,667 @@
+<!DOCTYPE html>
+<html lang="ru" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Finance Tracker</title>
+  <link rel="preconnect" href="https://api.fontshare.com" />
+  <link href="https://api.fontshare.com/v2/css?f[]=satoshi@300,400,500,700,900&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    :root {
+      --text-xs: clamp(0.75rem, 0.7rem + 0.2vw, 0.875rem);
+      --text-sm: clamp(0.875rem, 0.83rem + 0.22vw, 1rem);
+      --text-base: clamp(1rem, 0.96rem + 0.2vw, 1.05rem);
+      --text-lg: clamp(1.125rem, 1.02rem + 0.5vw, 1.35rem);
+      --text-xl: clamp(1.4rem, 1.15rem + 0.9vw, 1.9rem);
+      --space-1: 0.25rem;
+      --space-2: 0.5rem;
+      --space-3: 0.75rem;
+      --space-4: 1rem;
+      --space-5: 1.25rem;
+      --space-6: 1.5rem;
+      --space-8: 2rem;
+      --space-10: 2.5rem;
+      --space-12: 3rem;
+      --color-bg: #fff7ef;
+      --color-surface: rgba(255,255,255,0.82);
+      --color-surface-2: rgba(255,255,255,0.94);
+      --color-card: rgba(255,255,255,0.88);
+      --color-border: rgba(177, 102, 41, 0.12);
+      --color-text: #372113;
+      --color-text-muted: #88614a;
+      --color-text-faint: #c2a08b;
+      --color-primary: #e47a2e;
+      --color-primary-2: #f3a44c;
+      --color-primary-soft: #fff0de;
+      --color-success: #2f8f5b;
+      --color-danger: #bf4b71;
+      --shadow-sm: 0 8px 18px rgba(195, 117, 47, 0.09);
+      --shadow-md: 0 20px 48px rgba(195, 117, 47, 0.15);
+      --radius-md: 18px;
+      --radius-lg: 24px;
+      --radius-xl: 32px;
+      --radius-full: 999px;
+      --font-body: 'Satoshi', system-ui, sans-serif;
+    }
+    [data-theme="dark"] {
+      --color-bg: #1d1410;
+      --color-surface: rgba(37,27,21,0.86);
+      --color-surface-2: rgba(48,35,27,0.94);
+      --color-card: rgba(42,31,24,0.94);
+      --color-border: rgba(255, 214, 184, 0.08);
+      --color-text: #fff2e6;
+      --color-text-muted: #d8b29b;
+      --color-text-faint: #8d6f5d;
+      --color-primary: #ff9a4a;
+      --color-primary-2: #f6b15e;
+      --color-primary-soft: rgba(255, 154, 74, 0.12);
+      --color-success: #62d39a;
+      --color-danger: #f57ca1;
+      --shadow-sm: 0 8px 18px rgba(0,0,0,0.24);
+      --shadow-md: 0 20px 48px rgba(0,0,0,0.34);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { min-height: 100%; }
+    body {
+      font-family: var(--font-body);
+      font-size: var(--text-base);
+      color: var(--color-text);
+      background:
+        radial-gradient(circle at top left, rgba(255, 190, 120, 0.34), transparent 28%),
+        radial-gradient(circle at top right, rgba(255, 224, 190, 0.55), transparent 32%),
+        linear-gradient(180deg, #fffaf5 0%, var(--color-bg) 58%, #fff0df 100%);
+      min-height: 100dvh;
+      -webkit-font-smoothing: antialiased;
+    }
+    [data-theme="dark"] body {
+      background:
+        radial-gradient(circle at top left, rgba(228, 122, 46, 0.22), transparent 24%),
+        radial-gradient(circle at top right, rgba(255, 170, 110, 0.16), transparent 28%),
+        linear-gradient(180deg, #1b130f 0%, var(--color-bg) 100%);
+    }
+    button, input, select, textarea { font: inherit; color: inherit; }
+    button { border: 0; background: none; cursor: pointer; }
+    input, select {
+      width: 100%;
+      background: var(--color-surface-2);
+      border: 1px solid var(--color-border);
+      border-radius: 16px;
+      padding: 0.95rem 1rem;
+      outline: none;
+      transition: border-color .2s ease, box-shadow .2s ease, transform .2s ease;
+    }
+    input:focus, select:focus {
+      border-color: rgba(228,122,46,.45);
+      box-shadow: 0 0 0 4px rgba(243, 164, 76, 0.18);
+    }
+    .app-shell {
+      max-width: 1380px;
+      margin: 0 auto;
+      padding: var(--space-5);
+      display: grid;
+      grid-template-columns: 320px minmax(0, 1fr);
+      gap: var(--space-5);
+      min-height: 100dvh;
+    }
+    .panel {
+      background: var(--color-surface);
+      border: 1px solid var(--color-border);
+      backdrop-filter: blur(22px);
+      -webkit-backdrop-filter: blur(22px);
+      box-shadow: var(--shadow-md);
+      border-radius: var(--radius-xl);
+    }
+    .sidebar {
+      padding: var(--space-5);
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-5);
+      position: sticky;
+      top: var(--space-5);
+      height: calc(100dvh - 2 * var(--space-5));
+    }
+    .logo-row, .category-head, .expense-row, .balance-row, .bottom-nav, .topbar { display: flex; align-items: center; }
+    .logo-row { justify-content: space-between; }
+    .logo { display: inline-flex; align-items: center; gap: .85rem; font-weight: 800; letter-spacing: .01em; }
+    .logo-badge {
+      width: 48px; height: 48px; border-radius: 16px;
+      background: linear-gradient(180deg, var(--color-primary-soft), rgba(255,255,255,0.95));
+      display: grid; place-items: center; color: var(--color-primary);
+      box-shadow: inset 0 1px 0 rgba(255,255,255,.7), var(--shadow-sm);
+    }
+    .icon-btn, .nav-btn {
+      width: 46px; height: 46px; border-radius: 16px;
+      display: grid; place-items: center;
+      background: var(--color-surface-2);
+      border: 1px solid var(--color-border);
+      box-shadow: var(--shadow-sm);
+    }
+    .nav-btn.active, .fab, .primary-btn {
+      background: linear-gradient(180deg, var(--color-primary-2), var(--color-primary));
+      color: white;
+      border-color: transparent;
+    }
+    .welcome {
+      padding: var(--space-5);
+      border-radius: 26px;
+      background: linear-gradient(180deg, rgba(255,255,255,0.76), rgba(255,255,255,0.92));
+      border: 1px solid rgba(255,255,255,0.45);
+    }
+    [data-theme="dark"] .welcome {
+      background: linear-gradient(180deg, rgba(48,35,27,0.92), rgba(37,27,21,0.96));
+      border-color: rgba(255,255,255,0.06);
+    }
+    .eyebrow { font-size: var(--text-xs); color: var(--color-text-muted); margin-bottom: .35rem; }
+    .balance-amount { font-size: clamp(2rem, 1.5rem + 2vw, 3rem); font-weight: 900; line-height: 1; margin: .45rem 0 .6rem; }
+    .muted { color: var(--color-text-muted); }
+    .stats-grid { display: grid; grid-template-columns: repeat(2,1fr); gap: .85rem; }
+    .stat-card, .quick-card, .category-card, .auth-card, .config-box {
+      background: var(--color-card);
+      border: 1px solid var(--color-border);
+      box-shadow: var(--shadow-sm);
+      border-radius: 22px;
+    }
+    .stat-card, .quick-card { padding: 1rem; }
+    .stat-card .value { font-weight: 800; font-size: 1.15rem; margin-top: .25rem; }
+    .menu-list { display: grid; gap: .75rem; }
+    .menu-item {
+      display: flex; align-items: center; gap: .9rem;
+      padding: .95rem 1rem; border-radius: 20px;
+      color: var(--color-text); text-decoration: none;
+      background: transparent;
+    }
+    .menu-item.active { background: var(--color-primary-soft); color: var(--color-primary); font-weight: 700; }
+    .main { padding: var(--space-5); display: flex; flex-direction: column; gap: var(--space-5); min-width: 0; }
+    .topbar { justify-content: space-between; gap: 1rem; }
+    .title-block h1 { font-size: var(--text-xl); line-height: 1.1; margin-bottom: .35rem; }
+    .topbar-actions { display: flex; gap: .75rem; flex-wrap: wrap; }
+    .pill {
+      padding: .7rem 1rem; border-radius: var(--radius-full);
+      background: var(--color-surface-2); border: 1px solid var(--color-border);
+      font-size: var(--text-sm); display: inline-flex; align-items: center; gap: .5rem;
+    }
+    .content-grid { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(320px, .9fr); gap: var(--space-5); align-items: start; }
+    .hero-card, .form-panel, .categories-panel, .activity-panel { padding: var(--space-5); }
+    .hero-card {
+      background: linear-gradient(180deg, rgba(255,255,255,0.84), rgba(255,255,255,0.68));
+      overflow: hidden; position: relative;
+    }
+    .hero-card::after {
+      content: ''; position: absolute; inset: auto -40px -60px auto; width: 220px; height: 220px; border-radius: 50%;
+      background: radial-gradient(circle, rgba(243, 164, 76, 0.34), transparent 68%); pointer-events: none;
+    }
+    [data-theme="dark"] .hero-card { background: linear-gradient(180deg, rgba(48,35,27,0.95), rgba(33,24,18,0.9)); }
+    .hero-header { display:flex; justify-content:space-between; gap:1rem; align-items:flex-start; margin-bottom: 1rem; }
+    .hero-meter {
+      width: 170px; height: 170px; border-radius: 50%;
+      background: conic-gradient(var(--color-primary) 0 var(--progress, 30%), rgba(243,164,76,.18) var(--progress, 30%) 100%);
+      display:grid; place-items:center; padding: 12px; box-shadow: inset 0 10px 24px rgba(255,255,255,.55);
+    }
+    .hero-meter-inner {
+      width:100%; height:100%; border-radius:50%; background: var(--color-surface-2);
+      display:grid; place-items:center; text-align:center; padding:1rem; box-shadow: inset 0 2px 8px rgba(255,255,255,.45);
+    }
+    .hero-meter strong { font-size: 1.6rem; display:block; line-height:1.1; }
+    .kpis { display:grid; grid-template-columns: repeat(3,1fr); gap: .85rem; margin-top: 1rem; }
+    .kpi { padding: 1rem; border-radius: 20px; background: var(--color-card); border:1px solid var(--color-border); }
+    .kpi span { display:block; font-size: var(--text-xs); color: var(--color-text-muted); margin-bottom:.35rem; }
+    .kpi strong { font-size: 1.08rem; }
+    .form-panel form { display:grid; gap: 1rem; }
+    .field-grid { display:grid; grid-template-columns: repeat(2,1fr); gap: .85rem; }
+    .section-title { font-size: var(--text-lg); margin-bottom: .3rem; }
+    .helper { color: var(--color-text-muted); font-size: var(--text-sm); margin-bottom: 1rem; }
+    .primary-btn, .secondary-btn {
+      min-height: 48px; padding: .95rem 1.15rem; border-radius: 16px; font-weight: 700;
+      display:inline-flex; align-items:center; justify-content:center; gap:.55rem; box-shadow: var(--shadow-sm);
+    }
+    .secondary-btn { background: var(--color-surface-2); border: 1px solid var(--color-border); }
+    .stack, .categories-panel, .activity-panel, .setup-grid { display:grid; gap: .85rem; }
+    .toolbar { display:flex; justify-content:space-between; gap:1rem; align-items:center; flex-wrap:wrap; }
+    .category-list { display:grid; gap: .85rem; }
+    .category-card { padding: 1rem; }
+    .category-head { justify-content: space-between; gap: 1rem; }
+    .category-meta { display:flex; align-items:center; gap: .85rem; min-width: 0; }
+    .icon-tile {
+      width: 50px; height: 50px; border-radius: 18px; display:grid; place-items:center;
+      background: linear-gradient(180deg, rgba(243,164,76,.22), rgba(255,255,255,.82)); color: var(--color-primary); flex: 0 0 auto;
+    }
+    [data-theme="dark"] .icon-tile { background: linear-gradient(180deg, rgba(255,154,74,.2), rgba(56,41,31,.9)); }
+    .category-name { font-weight: 800; }
+    .category-total { font-weight: 900; font-size: 1.05rem; }
+    .expense-list { margin-top: .85rem; display:grid; gap: .65rem; }
+    .expense-row {
+      justify-content: space-between; gap: 1rem; padding: .75rem .85rem; border-radius: 16px;
+      background: rgba(255,255,255,.6); border: 1px solid rgba(177,102,41,.08);
+    }
+    [data-theme="dark"] .expense-row { background: rgba(255,255,255,.03); }
+    .expense-row small { display:block; color: var(--color-text-muted); }
+    .expense-empty { padding: 1rem; border-radius: 16px; background: var(--color-primary-soft); color: var(--color-text-muted); font-size: var(--text-sm); }
+    .activity-item {
+      display:flex; justify-content:space-between; gap:1rem; align-items:flex-start;
+      padding: .95rem 1rem; border-radius: 18px; background: var(--color-card); border: 1px solid var(--color-border);
+    }
+    .auth-screen { min-height: 100dvh; display:flex; align-items:center; justify-content:center; padding: 1.5rem; }
+    .auth-card { width: min(460px, 100%); padding: 1.5rem; backdrop-filter: blur(24px); background: rgba(255,255,255,.8); }
+    [data-theme="dark"] .auth-card { background: rgba(37,27,21,.9); }
+    .auth-card form { display:grid; gap: 1rem; margin-top: 1rem; }
+    .note { padding: .9rem 1rem; border-radius: 16px; background: var(--color-primary-soft); color: var(--color-text-muted); font-size: var(--text-sm); }
+    .hidden { display: none !important; }
+    .fab-wrap { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 22; display: none; }
+    .fab { width: 62px; height: 62px; border-radius: 50%; display:grid; place-items:center; box-shadow: 0 18px 34px rgba(228,122,46,.35); }
+    .bottom-nav {
+      position: sticky; bottom: 0; justify-content: space-between; gap: .5rem; padding: .8rem 1rem 1rem; border-radius: 26px 26px 0 0;
+      background: rgba(255,255,255,.9); border-top: 1px solid var(--color-border); backdrop-filter: blur(18px); display:none;
+    }
+    [data-theme="dark"] .bottom-nav { background: rgba(29,20,16,.95); }
+    .toast {
+      position: fixed; right: 18px; bottom: 18px; z-index: 40; padding: 1rem 1.1rem; border-radius: 18px;
+      background: var(--color-surface-2); border:1px solid var(--color-border); box-shadow: var(--shadow-md); min-width: 260px; max-width: 360px;
+      opacity: 0; transform: translateY(12px); pointer-events: none; transition: .25s ease;
+    }
+    .toast.show { opacity: 1; transform: translateY(0); }
+    .status-online { color: var(--color-success); font-weight: 700; }
+    .status-offline { color: var(--color-danger); font-weight: 700; }
+    .small { font-size: var(--text-xs); }
+    .sql-box {
+      margin-top: .75rem; padding: .9rem 1rem; border-radius: 16px; background: var(--color-surface-2); border: 1px dashed var(--color-border);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; line-height: 1.55; white-space: pre-wrap; word-break: break-word;
+      max-height: 220px; overflow: auto;
+    }
+    @media (max-width: 1100px) {
+      .app-shell { grid-template-columns: 1fr; }
+      .sidebar { position: static; height: auto; }
+      .content-grid { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 760px) {
+      .app-shell, .main, .sidebar, .hero-card, .form-panel, .categories-panel, .activity-panel { padding: 1rem; }
+      .sidebar { display:none; }
+      .field-grid, .stats-grid, .kpis { grid-template-columns: 1fr; }
+      .hero-header, .topbar { flex-direction: column; align-items:flex-start; }
+      .hero-meter { width: 150px; height: 150px; margin: 0 auto; }
+      .fab-wrap, .bottom-nav { display:flex; }
+      .main { padding-bottom: 6rem; }
+    }
+  </style>
+</head>
+<body>
+  <div id="authScreen" class="auth-screen">
+    <div class="auth-card panel">
+      <div class="logo-row">
+        <div class="logo">
+          <div class="logo-badge" aria-hidden="true">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v20"></path><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7H14.5a3.5 3.5 0 0 1 0 7H6"></path></svg>
+          </div>
+          <div><div>Life Budget</div><div class="eyebrow">Оранжево-белый финансовый трекер</div></div>
+        </div>
+        <button id="themeToggleAuth" class="icon-btn" aria-label="Переключить тему"></button>
+      </div>
+      <div style="margin-top:1rem;">
+        <h1 class="section-title">Вход администратора</h1>
+        <p class="helper">Логин: admin, пароль: 1234. После первого входа авторизация сохраняется.</p>
+      </div>
+      <form id="loginForm">
+        <label><span class="eyebrow">Логин</span><input type="text" id="loginInput" placeholder="admin" value="admin" required></label>
+        <label><span class="eyebrow">Пароль</span><input type="password" id="passwordInput" placeholder="1234" value="1234" required></label>
+        <button type="submit" class="primary-btn">Войти</button>
+      </form>
+      <div class="note" style="margin-top:1rem;">Supabase уже подключен к вашему проекту. После загрузки SQL-таблиц приложение будет записывать реальные данные в базу.</div>
+    </div>
+  </div>
+
+  <div id="appScreen" class="hidden">
+    <div class="app-shell">
+      <aside class="sidebar panel" aria-label="Боковая панель">
+        <div class="logo-row">
+          <div class="logo">
+            <div class="logo-badge" aria-hidden="true">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v20"></path><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7H14.5a3.5 3.5 0 0 1 0 7H6"></path></svg>
+            </div>
+            <div><div>Life Budget</div><div class="eyebrow">Expenses & balance</div></div>
+          </div>
+          <button id="themeToggle" class="icon-btn" aria-label="Переключить тему"></button>
+        </div>
+        <section class="welcome">
+          <div class="eyebrow">Текущий баланс</div>
+          <div id="currentBalance" class="balance-amount">€0.00</div>
+          <div class="balance-row muted" style="justify-content:space-between; gap:.75rem; margin-bottom:1rem;">
+            <span id="connectionState" class="status-offline">Подключение...</span>
+            <span id="todayDate"></span>
+          </div>
+          <div class="stats-grid">
+            <div class="stat-card"><div class="eyebrow">Сегодня</div><div id="todaySpend" class="value">€0.00</div></div>
+            <div class="stat-card"><div class="eyebrow">За месяц</div><div id="monthSpend" class="value">€0.00</div></div>
+          </div>
+        </section>
+        <nav class="menu-list" aria-label="Разделы">
+          <a href="#overview" class="menu-item active"><span class="icon-tile" style="width:40px;height:40px;border-radius:14px;"><span>⌂</span></span><span>Обзор</span></a>
+          <a href="#add" class="menu-item"><span class="icon-tile" style="width:40px;height:40px;border-radius:14px;"><span>＋</span></span><span>Добавить расход</span></a>
+          <a href="#categories" class="menu-item"><span class="icon-tile" style="width:40px;height:40px;border-radius:14px;"><span>☰</span></span><span>Категории</span></a>
+          <a href="#settings" class="menu-item"><span class="icon-tile" style="width:40px;height:40px;border-radius:14px;"><span>⚙</span></span><span>Настройки</span></a>
+        </nav>
+        <section class="stack">
+          <div class="quick-card">
+            <div class="eyebrow">Быстрые действия</div>
+            <div style="display:grid; gap:.75rem; margin-top:.75rem;">
+              <button class="secondary-btn" id="scrollToBalance">Пополнить баланс</button>
+              <button class="secondary-btn" id="scrollToAdd">Новый расход</button>
+            </div>
+          </div>
+        </section>
+      </aside>
+
+      <main class="main panel" id="mainContent">
+        <div class="topbar">
+          <div class="title-block">
+            <p class="eyebrow">Учет расходов на жизнь</p>
+            <h1>Семейный финансовый трекер</h1>
+            <p class="muted">Баланс в euro, списание по категориям, добавление своих категорий и хранение в Supabase.</p>
+          </div>
+          <div class="topbar-actions">
+            <div class="pill">Всего категорий: <strong id="categoryCount">0</strong></div>
+            <button id="logoutBtn" class="secondary-btn">Выйти</button>
+          </div>
+        </div>
+
+        <section class="content-grid" id="overview">
+          <div style="display:grid; gap:1.25rem; min-width:0;">
+            <section class="hero-card panel">
+              <div class="hero-header">
+                <div>
+                  <p class="eyebrow">Лимит и баланс</p>
+                  <h2 class="section-title">Финансовый обзор</h2>
+                  <p class="helper">Вы вручную пополняете баланс, а все расходы автоматически уменьшают остаток.</p>
+                </div>
+                <div class="hero-meter" id="progressRing" style="--progress: 0%;">
+                  <div class="hero-meter-inner"><div class="eyebrow">Остаток</div><strong id="ringBalance">€0</strong><span class="small muted" id="ringPercent">0% доступно</span></div>
+                </div>
+              </div>
+              <div class="kpis">
+                <div class="kpi"><span>Пополнено</span><strong id="totalTopups">€0.00</strong></div>
+                <div class="kpi"><span>Потрачено</span><strong id="totalExpenses">€0.00</strong></div>
+                <div class="kpi"><span>Сбережения</span><strong id="savingsTotal">€0.00</strong></div>
+              </div>
+            </section>
+
+            <section id="categories" class="categories-panel panel">
+              <div class="toolbar">
+                <div>
+                  <h2 class="section-title">Категории расходов</h2>
+                  <p class="helper">Каждый расход сохраняется сразу внутри своей категории.</p>
+                </div>
+                <button class="secondary-btn" id="addCategoryQuick">Добавить категорию</button>
+              </div>
+              <div id="categoryList" class="category-list"></div>
+            </section>
+          </div>
+
+          <div style="display:grid; gap:1.25rem; min-width:0;">
+            <section id="add" class="form-panel panel">
+              <h2 class="section-title">Добавить расход</h2>
+              <p class="helper">Если на балансе не хватает денег, расход не будет сохранен.</p>
+              <form id="expenseForm">
+                <div class="field-grid">
+                  <label><span class="eyebrow">Категория</span><select id="expenseCategory" required></select></label>
+                  <label><span class="eyebrow">Сумма, €</span><input type="number" id="expenseAmount" min="0.01" step="0.01" placeholder="45.90" required></label>
+                </div>
+                <label><span class="eyebrow">Название расхода</span><input type="text" id="expenseTitle" placeholder="Например, Billa — молоко и хлеб" required></label>
+                <label><span class="eyebrow">Дата</span><input type="date" id="expenseDate" required></label>
+                <button type="submit" class="primary-btn">Сохранить расход</button>
+              </form>
+            </section>
+
+            <section class="form-panel panel" id="settings">
+              <h2 class="section-title">Баланс и настройки</h2>
+              <p class="helper">Здесь можно пополнять баланс, добавлять новые категории и быстро скопировать SQL для Supabase.</p>
+              <div class="setup-grid">
+                <div class="config-box">
+                  <form id="balanceForm" class="stack">
+                    <label><span class="eyebrow">Пополнить баланс, €</span><input type="number" id="balanceAmount" min="0.01" step="0.01" placeholder="1000"></label>
+                    <button type="submit" class="primary-btn">Добавить к балансу</button>
+                  </form>
+                </div>
+                <div class="config-box">
+                  <form id="categoryForm" class="stack">
+                    <label><span class="eyebrow">Новая категория</span><input type="text" id="newCategoryName" placeholder="Например, отпуск"></label>
+                    <label><span class="eyebrow">Иконка (emoji или символ)</span><input type="text" id="newCategoryIcon" maxlength="3" placeholder="✈️"></label>
+                    <button type="submit" class="secondary-btn">Добавить категорию</button>
+                  </form>
+                </div>
+                <div class="config-box">
+                  <div class="eyebrow">SQL для Supabase</div>
+                  <p class="helper" style="margin-bottom:.75rem;">Файл SQL приложен отдельно, а ниже показана короткая версия для быстрой проверки.</p>
+                  <div class="sql-box" id="sqlPreview"></div>
+                </div>
+              </div>
+            </section>
+
+            <section class="activity-panel panel">
+              <div>
+                <h2 class="section-title">Последние операции</h2>
+                <p class="helper">Показываются последние пополнения и расходы.</p>
+              </div>
+              <div id="activityList" class="activity-list"></div>
+            </section>
+          </div>
+        </section>
+
+        <nav class="bottom-nav" aria-label="Мобильная навигация">
+          <button class="nav-btn active" data-scroll="#overview" aria-label="Обзор"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 10.5 12 3l9 7.5"></path><path d="M5 9.5V21h14V9.5"></path></svg></button>
+          <button class="nav-btn" data-scroll="#categories" aria-label="Категории"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16"></path><path d="M4 12h16"></path><path d="M4 18h16"></path></svg></button>
+          <button class="nav-btn" data-scroll="#add" aria-label="Добавить"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14"></path><path d="M5 12h14"></path></svg></button>
+          <button class="nav-btn" data-scroll="#settings" aria-label="Настройки"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82L4.21 7.2a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c0 .66.39 1.26 1 1.51.16.06.33.09.51.09H21a2 2 0 1 1 0 4h-.09c-.69 0-1.31.4-1.51 1Z"></path></svg></button>
+        </nav>
+      </main>
+    </div>
+    <div class="fab-wrap"><button class="fab" data-scroll="#add" aria-label="Добавить расход"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14"></path><path d="M5 12h14"></path></svg></button></div>
+  </div>
+  <div id="toast" class="toast"></div>
+
+  <script>
+    const SUPABASE_CONFIG = {
+      url: 'https://mvjiqysmcclvceswfqwv.supabase.co',
+      anonKey: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im12amlxeXNtY2NsdmNlc3dmcXd2Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjE0MDUyOTYsImV4cCI6MjA3Njk4MTI5Nn0.FoRyIZ9E4M2ZwEE8Kh4hDdkBDLuhyqRut7VEKG4uQkk'
+    };
+    const ADMIN_LOGIN = 'admin';
+    const ADMIN_PASSWORD = '1234';
+    const SESSION_KEY = 'life-budget-auth';
+    const SQL_PREVIEW = `create extension if not exists pgcrypto;\ncreate table if not exists balances (...);\ncreate table if not exists categories (...);\ncreate table if not exists expenses (...);\nalter table ... enable row level security;\ncreate policy ...`; 
+    const defaultCategories = [
+      { name: 'Продукты — Etsan', icon: '🛒' },
+      { name: 'Продукты — Billa', icon: '🥬' },
+      { name: 'Кафе', icon: '☕' },
+      { name: 'Доставка из кафе', icon: '🛵' },
+      { name: 'Товары для дома', icon: '🏠' },
+      { name: 'Товары для работы', icon: '💼' },
+      { name: 'Товары для жены', icon: '💝' },
+      { name: 'Товары для ребёнка', icon: '🧸' },
+      { name: 'Перевод на карту ребёнка', icon: '💳' },
+      { name: 'Перевод на карту жены', icon: '💜' },
+      { name: 'Расходы на фитнес', icon: '🏋️' },
+      { name: 'Расходы ЖКХ', icon: '🏢' },
+      { name: 'Расходы электроэнергия', icon: '⚡' },
+      { name: 'Расходы водоканал', icon: '💧' },
+      { name: 'Сбережения на открытие бизнеса', icon: '🚀' },
+      { name: 'Личные расходы', icon: '👤' },
+      { name: 'Расходы на технику для дома', icon: '🖥️' },
+      { name: 'Покупка подарков родным', icon: '🎁' },
+      { name: 'Пожертвования', icon: '🤝' }
+    ];
+    const state = { supabase: null, connected: false, balance: 0, totalTopups: 0, categories: [], expenses: [], activities: [] };
+    const $ = (id) => document.getElementById(id);
+    function persistSession(value) {
+      try { localStorage.setItem(SESSION_KEY, value ? '1' : '0'); } catch (e) {}
+      document.cookie = `${SESSION_KEY}=${value ? '1' : '0'}; path=/; max-age=31536000; SameSite=Lax`;
+    }
+    function readSession() {
+      try { if (localStorage.getItem(SESSION_KEY) === '1') return true; } catch (e) {}
+      return document.cookie.includes(`${SESSION_KEY}=1`);
+    }
+    function showToast(message, isError = false) {
+      const toast = $('toast'); toast.textContent = message;
+      toast.style.borderColor = isError ? 'rgba(191,75,113,.25)' : 'var(--color-border)';
+      toast.classList.add('show'); clearTimeout(window.__toastTimer);
+      window.__toastTimer = setTimeout(() => toast.classList.remove('show'), 2600);
+    }
+    function formatMoney(value) { return new Intl.NumberFormat('de-AT', { style: 'currency', currency: 'EUR' }).format(Number(value || 0)); }
+    function formatDate(value) { return new Intl.DateTimeFormat('ru-RU', { day: '2-digit', month: 'short', year: 'numeric' }).format(new Date(value)); }
+    function setThemeButton(button) {
+      if (!button) return;
+      const dark = document.documentElement.getAttribute('data-theme') === 'dark';
+      button.innerHTML = dark
+        ? '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"></circle><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"></path></svg>'
+        : '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>';
+    }
+    function toggleTheme() {
+      const current = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+      document.documentElement.setAttribute('data-theme', current); setThemeButton($('themeToggle')); setThemeButton($('themeToggleAuth'));
+    }
+    function bootTheme() {
+      const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+      document.documentElement.setAttribute('data-theme', prefersDark ? 'dark' : 'light');
+      setThemeButton($('themeToggle')); setThemeButton($('themeToggleAuth'));
+      $('themeToggle')?.addEventListener('click', toggleTheme); $('themeToggleAuth')?.addEventListener('click', toggleTheme);
+    }
+    function updateConnectionLabel() {
+      const el = $('connectionState'); if (!el) return;
+      el.textContent = state.connected ? 'Supabase подключен' : 'Ошибка подключения';
+      el.className = state.connected ? 'status-online' : 'status-offline';
+    }
+    function getTodaySpend() {
+      const today = new Date().toISOString().slice(0,10);
+      return state.expenses.filter(e => e.spent_at === today).reduce((sum, e) => sum + Number(e.amount), 0);
+    }
+    function getMonthSpend() {
+      const now = new Date();
+      return state.expenses.filter(e => { const d = new Date(e.spent_at); return d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear(); }).reduce((sum, e) => sum + Number(e.amount), 0);
+    }
+    function getSavingsTotal() {
+      return state.expenses.filter(e => e.category_name === 'Сбережения на открытие бизнеса').reduce((sum, e) => sum + Number(e.amount), 0);
+    }
+    function buildActivities() {
+      const topupActs = state.activities.map(item => ({ ...item, type: 'topup' }));
+      const expenseActs = state.expenses.map(item => ({ id: item.id, title: item.title, amount: item.amount, created_at: item.created_at, spent_at: item.spent_at, category_name: item.category_name, type: 'expense' }));
+      return [...topupActs, ...expenseActs].sort((a, b) => new Date(b.created_at || b.spent_at) - new Date(a.created_at || a.spent_at)).slice(0, 10);
+    }
+    function renderOverview() {
+      $('currentBalance').textContent = formatMoney(state.balance);
+      $('ringBalance').textContent = formatMoney(state.balance);
+      $('todaySpend').textContent = formatMoney(getTodaySpend());
+      $('monthSpend').textContent = formatMoney(getMonthSpend());
+      $('totalTopups').textContent = formatMoney(state.totalTopups);
+      const totalExpenses = state.expenses.reduce((sum, e) => sum + Number(e.amount), 0);
+      $('totalExpenses').textContent = formatMoney(totalExpenses);
+      $('savingsTotal').textContent = formatMoney(getSavingsTotal());
+      $('categoryCount').textContent = state.categories.length;
+      const progress = state.totalTopups > 0 ? Math.max(0, Math.min(100, (state.balance / state.totalTopups) * 100)) : 0;
+      $('progressRing').style.setProperty('--progress', `${progress}%`);
+      $('ringPercent').textContent = `${progress.toFixed(0)}% доступно`;
+      updateConnectionLabel();
+    }
+    function renderCategoryOptions() {
+      $('expenseCategory').innerHTML = state.categories.map(cat => `<option value="${cat.name}">${cat.icon} ${cat.name}</option>`).join('');
+    }
+    function renderCategories() {
+      const list = $('categoryList'); list.innerHTML = '';
+      state.categories.forEach(category => {
+        const expenses = state.expenses.filter(exp => exp.category_name === category.name).sort((a, b) => new Date(b.spent_at) - new Date(a.spent_at));
+        const total = expenses.reduce((sum, item) => sum + Number(item.amount), 0);
+        const div = document.createElement('article'); div.className = 'category-card';
+        div.innerHTML = `<div class="category-head"><div class="category-meta"><div class="icon-tile">${category.icon}</div><div><div class="category-name">${category.name}</div><div class="eyebrow">${expenses.length} операций</div></div></div><div class="category-total">${formatMoney(total)}</div></div><div class="expense-list">${expenses.length ? expenses.map(exp => `<div class="expense-row"><div><strong>${exp.title}</strong><small>${formatDate(exp.spent_at)}</small></div><strong>${formatMoney(exp.amount)}</strong></div>`).join('') : '<div class="expense-empty">Пока нет расходов в этой категории.</div>'}</div>`;
+        list.appendChild(div);
+      });
+    }
+    function renderActivity() {
+      const items = buildActivities();
+      $('activityList').innerHTML = items.length ? items.map(item => `<div class="activity-item"><div><strong>${item.type === 'topup' ? 'Пополнение баланса' : item.title}</strong><div class="eyebrow">${item.type === 'topup' ? 'Баланс' : item.category_name} · ${formatDate(item.created_at || item.spent_at)}</div></div><strong>${item.type === 'topup' ? '+' : '-'}${formatMoney(item.amount)}</strong></div>`).join('') : '<div class="expense-empty">Пока нет операций. Начните с пополнения баланса.</div>';
+    }
+    function renderAll() {
+      renderOverview(); renderCategoryOptions(); renderCategories(); renderActivity();
+      $('todayDate').textContent = new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'long' }).format(new Date());
+      $('sqlPreview').textContent = SQL_PREVIEW;
+    }
+    async function initSupabase() {
+      try {
+        state.supabase = window.supabase.createClient(SUPABASE_CONFIG.url, SUPABASE_CONFIG.anonKey);
+        const { error } = await state.supabase.from('categories').select('id').limit(1);
+        if (error && !String(error.message || '').toLowerCase().includes('relation')) throw error;
+        state.connected = true;
+        return true;
+      } catch (e) {
+        console.error(e); state.connected = false; return false;
+      }
+    }
+    async function ensureDefaultCategoriesRemote() {
+      const { data } = await state.supabase.from('categories').select('*').order('created_at', { ascending: true });
+      if (!data || !data.length) await state.supabase.from('categories').insert(defaultCategories.map(cat => ({ name: cat.name, icon: cat.icon })));
+    }
+    async function loadRemoteData() {
+      await ensureDefaultCategoriesRemote();
+      const [{ data: categories }, { data: expenses }, { data: balances }] = await Promise.all([
+        state.supabase.from('categories').select('*').order('created_at', { ascending: true }),
+        state.supabase.from('expenses').select('*').order('created_at', { ascending: false }),
+        state.supabase.from('balances').select('*').order('created_at', { ascending: false })
+      ]);
+      state.categories = categories || [];
+      state.expenses = (expenses || []).map(item => ({ ...item, category_name: item.category_name || item.category }));
+      state.activities = balances || [];
+      state.totalTopups = state.activities.reduce((sum, item) => sum + Number(item.amount), 0);
+      state.balance = Math.max(0, state.totalTopups - state.expenses.reduce((sum, item) => sum + Number(item.amount), 0));
+    }
+    async function saveTopup(amount) {
+      const { error } = await state.supabase.from('balances').insert({ amount });
+      if (error) throw error; await loadRemoteData(); renderAll();
+    }
+    async function saveExpense(payload) {
+      if (payload.amount > state.balance) throw new Error('Недостаточно средств на балансе');
+      const { error } = await state.supabase.from('expenses').insert(payload);
+      if (error) throw error; await loadRemoteData(); renderAll();
+    }
+    async function saveCategory(name, icon) {
+      const exists = state.categories.some(cat => cat.name.toLowerCase() === name.toLowerCase());
+      if (exists) throw new Error('Такая категория уже существует');
+      const { error } = await state.supabase.from('categories').insert({ name, icon });
+      if (error) throw error; await loadRemoteData(); renderAll();
+    }
+    function bindForms() {
+      $('loginForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const login = $('loginInput').value.trim(); const password = $('passwordInput').value.trim();
+        if (login === ADMIN_LOGIN && password === ADMIN_PASSWORD) { persistSession(true); $('authScreen').classList.add('hidden'); $('appScreen').classList.remove('hidden'); showToast('Вход выполнен'); }
+        else showToast('Неверный логин или пароль', true);
+      });
+      $('logoutBtn').addEventListener('click', () => { persistSession(false); $('appScreen').classList.add('hidden'); $('authScreen').classList.remove('hidden'); showToast('Вы вышли из системы'); });
+      $('balanceForm').addEventListener('submit', async (e) => {
+        e.preventDefault(); const amount = Number($('balanceAmount').value);
+        if (!amount || amount <= 0) return showToast('Введите сумму пополнения', true);
+        try { await saveTopup(amount); $('balanceAmount').value = ''; showToast('Баланс пополнен'); } catch (error) { showToast(error.message || 'Ошибка пополнения', true); }
+      });
+      $('expenseForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const payload = { category_name: $('expenseCategory').value, category: $('expenseCategory').value, title: $('expenseTitle').value.trim(), amount: Number($('expenseAmount').value), spent_at: $('expenseDate').value, created_at: new Date().toISOString() };
+        if (!payload.title || !payload.amount || !payload.spent_at) return showToast('Заполните все поля', true);
+        try { await saveExpense(payload); $('expenseForm').reset(); $('expenseDate').value = new Date().toISOString().slice(0,10); showToast('Расход добавлен'); } catch (error) { showToast(error.message || 'Ошибка сохранения расхода', true); }
+      });
+      $('categoryForm').addEventListener('submit', async (e) => {
+        e.preventDefault(); const name = $('newCategoryName').value.trim(); const icon = $('newCategoryIcon').value.trim() || '📦';
+        if (!name) return showToast('Введите название категории', true);
+        try { await saveCategory(name, icon); $('newCategoryName').value = ''; $('newCategoryIcon').value = ''; showToast('Категория добавлена'); } catch (error) { showToast(error.message || 'Ошибка создания категории', true); }
+      });
+      $('addCategoryQuick').addEventListener('click', () => { document.querySelector('#settings').scrollIntoView({ behavior: 'smooth', block: 'start' }); $('newCategoryName').focus(); });
+      $('scrollToBalance').addEventListener('click', () => document.querySelector('#settings').scrollIntoView({ behavior: 'smooth', block: 'start' }));
+      $('scrollToAdd').addEventListener('click', () => document.querySelector('#add').scrollIntoView({ behavior: 'smooth', block: 'start' }));
+      document.querySelectorAll('[data-scroll]').forEach(btn => btn.addEventListener('click', () => { const target = document.querySelector(btn.getAttribute('data-scroll')); if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' }); }));
+    }
+    async function startApp() {
+      bootTheme(); bindForms(); $('expenseDate').value = new Date().toISOString().slice(0,10);
+      const ok = await initSupabase();
+      if (ok) {
+        try { await loadRemoteData(); } catch (e) { console.error(e); showToast('Сначала выполните SQL-скрипт в Supabase', true); }
+      }
+      renderAll();
+      if (readSession()) { $('authScreen').classList.add('hidden'); $('appScreen').classList.remove('hidden'); }
+    }
+    startApp();
+  </script>
+</body>
+</html>
